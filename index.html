@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(145deg, #000000, #252525, #080808);
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+.calculator {
+    width: 360px;
+    max-width: 95%;
+    padding: 22px;
+    border-radius: 28px;
+    background: linear-gradient(145deg, #242424, #101010);
+    box-shadow: 0 15px 45px #000000aa;
+}
+
+.display {
+    width: 100%;
+    height: 100px;
+    margin-bottom: 18px;
+    padding: 15px;
+    border: none;
+    border-radius: 18px;
+    outline: none;
+    background: #080808;
+    color: white;
+    font-size: 30px;
+    text-align: right;
+}
+
+.buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+
+button {
+    height: 62px;
+    border: none;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #454545, #292929);
+    color: white;
+    font-size: 21px;
+    cursor: pointer;
+    transition: transform 0.15s, filter 0.15s;
+    box-shadow: 0 4px 10px #00000066;
+}
+
+button:active {
+    transform: scale(0.92);
+    filter: brightness(1.4);
+}
+
+.operator {
+    background: linear-gradient(145deg, #777777, #505050);
+}
+
+.special {
+    background: linear-gradient(145deg, #333333, #202020);
+    font-size: 17px;
+}
+
+.equal {
+    background: linear-gradient(145deg, #999999, #626262);
+    color: black;
+}
+
+.wide {
+    grid-column: span 2;
+}
+
+.mode {
+    margin-bottom: 12px;
+    width: 100%;
+    height: 38px;
+    font-size: 15px;
+    background: #303030;
+}
+</style>
+</head>
+
+<body>
+
+<div class="calculator">
+
+    <button class="mode" onclick="toggleMode()" id="modeButton">
+        Режим: DEG
+    </button>
+
+    <input class="display" id="display" value="0" readonly>
+
+    <div class="buttons">
+        <button class="special" onclick="clearDisplay()">AC</button>
+        <button class="special" onclick="deleteLast()">⌫</button>
+        <button class="operator" onclick="add('/')">÷</button>
+        <button class="operator" onclick="add('*')">×</button>
+
+        <button onclick="add('7')">7</button>
+        <button onclick="add('8')">8</button>
+        <button onclick="add('9')">9</button>
+        <button class="operator" onclick="add('-')">−</button>
+
+        <button onclick="add('4')">4</button>
+        <button onclick="add('5')">5</button>
+        <button onclick="add('6')">6</button>
+        <button class="operator" onclick="add('+')">+</button>
+
+        <button onclick="add('1')">1</button>
+        <button onclick="add('2')">2</button>
+        <button onclick="add('3')">3</button>
+        <button class="special" onclick="add('^')">xʸ</button>
+
+        <button onclick="add('0')">0</button>
+        <button onclick="add('.')">.</button>
+        <button class="special" onclick="add('(')">(</button>
+        <button class="special" onclick="add(')')">)</button>
+
+        <button class="special" onclick="add('sin(')">sin</button>
+        <button class="special" onclick="add('cos(')">cos</button>
+        <button class="special" onclick="add('sqrt(')">√</button>
+        <button class="special" onclick="add('π')">π</button>
+
+        <button class="special" onclick="add('e')">e</button>
+        <button class="special" onclick="add('^2')">x²</button>
+        <button class="special" onclick="add('^3')">x³</button>
+        <button class="special" onclick="add('/')">a/b</button>
+
+        <button class="equal wide" onclick="calculate()">=</button>
+        <button class="special wide" onclick="clearDisplay()">Очистить</button>
+    </div>
+</div>
+
+<script>
+const display = document.getElementById("display");
+
+let degrees = true;
+let expression = "";
+
+function update() {
+    display.value = expression || "0";
+}
+
+function add(value) {
+    expression += value;
+    update();
+}
+
+function clearDisplay() {
+    expression = "";
+    update();
+}
+
+function deleteLast() {
+    expression = expression.slice(0, -1);
+    update();
+}
+
+function toggleMode() {
+    degrees = !degrees;
+    document.getElementById("modeButton").textContent =
+        degrees ? "Режим: DEG" : "Режим: RAD";
+}
+
+function calculate() {
+    try {
+        let result = evaluate(expression);
+
+        if (!Number.isFinite(result)) {
+            throw new Error();
+        }
+
+        expression = String(Number(result.toPrecision(12)));
+        update();
+    } catch {
+        display.value = "Ошибка";
+        expression = "";
+    }
+}
+
+function evaluate(input) {
+    let tokens = input
+        .replace(/×/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/−/g, "-")
+        .replace(/π/g, "pi");
+
+    let position = 0;
+
+    function skipSpaces() {
+        while (tokens[position] === " ") position++;
+    }
+
+    function parseExpression() {
+        let value = parseTerm();
+
+        while (true) {
+            skipSpaces();
+
+            if (tokens[position] === "+") {
+                position++;
+                value += parseTerm();
+            } else if (tokens[position] === "-") {
+                position++;
+                value -= parseTerm();
+            } else {
+                break;
+            }
+        }
+
+        return value;
+    }
+
+    function parseTerm() {
+        let value = parsePower();
+
+        while (true) {
+            skipSpaces();
+
+            if (tokens[position] === "*") {
+                position++;
+                value *= parsePower();
+            } else if (tokens[position] === "/") {
+                position++;
+                value /= parsePower();
+            } else {
+                break;
+            }
+        }
+
+        return value;
+    }
+
+    function parsePower() {
+        let value = parseUnary();
+
+        skipSpaces();
+
+        if (tokens[position] === "^") {
+            position++;
+            value = Math.pow(value, parsePower());
+        }
+
+        return value;
+    }
+
+    function parseUnary() {
+        skipSpaces();
+
+        if (tokens[position] === "-") {
+            position++;
+            return -parseUnary();
+        }
+
+        if (tokens[position] === "+") {
+            position++;
+            return parseUnary();
+        }
+
+        return parsePrimary();
+    }
+
+    function parsePrimary() {
+        skipSpaces();
+
+        if (tokens[position] === "(") {
+            position++;
+            let value = parseExpression();
+
+            if (tokens[position] !== ")") throw new Error();
+
+            position++;
+            return value;
+        }
+
+        let rest = tokens.slice(position);
+
+        let functionMatch = rest.match(/^(sin|cos|sqrt)\(/);
+
+        if (functionMatch) {
+            let name = functionMatch[1];
+            position += name.length + 1;
+
+            let value = parseExpression();
+
+            if (tokens[position] !== ")") throw new Error();
+
+            position++;
+
+            if (name === "sqrt") return Math.sqrt(value);
+
+            let angle = degrees ? value * Math.PI / 180 : value;
+
+            if (name === "sin") return Math.sin(angle);
+            if (name === "cos") return Math.cos(angle);
+        }
+
+        if (tokens.slice(position, position + 2) === "pi") {
+            position += 2;
+            return Math.PI;
+        }
+
+        if (tokens[position] === "e") {
+            position++;
+            return Math.E;
+        }
+
+        let number = tokens.slice(position).match(
+            /^(?:\d+\.?\d*|\.\d+)/
+        );
+
+        if (number) {
+            position += number[0].length;
+            return Number(number[0]);
+        }
+
+        throw new Error();
+    }
+
+    let result = parseExpression();
+    skipSpaces();
+
+    if (position !== tokens.length) throw new Error();
+
+    return result;
+}
+</script>
+
+</body>
+</html>
